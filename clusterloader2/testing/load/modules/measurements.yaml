@@ -44,6 +44,7 @@
 {{$ENABLE_VIOLATIONS_FOR_NETWORK_PROGRAMMING_LATENCIES := DefaultParam .CL2_ENABLE_VIOLATIONS_FOR_NETWORK_PROGRAMMING_LATENCIES false}}
 {{$NETWORK_PROGRAMMING_LATENCY_THRESHOLD := DefaultParam .CL2_NETWORK_PROGRAMMING_LATENCY_THRESHOLD "30s"}}
 {{$NETWORK_LATENCY_THRESHOLD := DefaultParam .CL2_NETWORK_LATENCY_THRESHOLD "0s"}}
+{{$ENABLE_KUBELET_RESOURCE_MEASUREMENT := DefaultParam .CL2_ENABLE_KUBELET_RESOURCE_MEASUREMENT true}}
 
 # Probe measurements shared parameter
 {{$PROBE_MEASUREMENTS_CHECK_PROBES_READY_TIMEOUT := DefaultParam .CL2_PROBE_MEASUREMENTS_CHECK_PROBES_READY_TIMEOUT "15m"}}
@@ -277,6 +278,35 @@ steps:
         query: quantile_over_time(0.99, sum by (group, resource) (apiserver_resource_size_estimate_bytes / 1024 / 1024)[%v:])
       - name: max
         query: max_over_time(sum by (group, resource) (apiserver_resource_size_estimate_bytes / 1024 / 1024)[%v:])
+{{if $ENABLE_KUBELET_RESOURCE_MEASUREMENT}}
+  - Identifier: KubletCPUUsage
+    Method: GenericPrometheusQuery
+    Params:
+      action: {{$action}}
+      metricName: KubletCPUUsage
+      metricVersion: v1
+      unit: cores
+      dimensions:
+      - container
+      queries:
+      - name: Kublet CPU Usage - max
+        query: max_over_time(irate(process_cpu_seconds_total{service="kubelet",job="kubelet"}[1m])[%v:])
+      - name: Kublet CPU Usage - avg
+        query: avg_over_time(irate(process_cpu_seconds_total{service="kubelet",job="kubelet"}[1m])[%v:])
+  - Identifier: KubletMemoryUsage
+    Method: GenericPrometheusQuery
+    Params:
+      action: {{$action}}
+      metricName: KubletMemoryUsage
+      metricVersion: v1
+      unit: MiB
+      dimensions:
+      - container
+      queries:
+      - name: Kublet Memory Usage - max
+        query: max_over_time(process_resident_memory_bytes{service="kubelet",job="kubelet"} / 1024 / 1024))[%v:])
+      - name: Kublet Memory Usage - avg
+        query: avg_over_time(process_resident_memory_bytes{service="kubelet",job="kubelet"} / 1024 / 1024))[%v:])
 - module:
     path: modules/dns-performance-metrics.yaml
     params:
